@@ -1,4 +1,4 @@
-from minipollo.clean import strip_pings, strip_links, is_bot_command, is_junk
+from minipollo.clean import strip_pings, strip_links, is_bot_command, is_junk, clean_message
 
 
 def test_ping_user():
@@ -53,3 +53,23 @@ def test_is_junk():
 def test_is_not_junk():
     assert is_junk(
         "i don't think this is a junk message") == False
+
+
+def test_clean_message_bot():
+    assert clean_message(".pollo") == None
+
+
+def test_clean_message_bot():
+    assert clean_message(".pollo") == None
+
+
+def test_clean_message_ping():
+    assert clean_message("<@12312313>") == None
+
+
+def test_clean_message_empty():
+    assert clean_message("") == None
+
+
+def test_clean_message_normal():
+    assert clean_message("no ping test") == "no ping test"
