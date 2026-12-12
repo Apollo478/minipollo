@@ -32,8 +32,8 @@ def sort_channels(channels: dict[str, int]) -> list[tuple[str, int]]:
     result = list()
     channel_keys = channels.keys()
     for key in channel_keys:
-        result.append((key, channels["key"]))
-    result.sort(key=lambda channel: channel[1])
+        result.append((key, channels[key]))
+    result.sort(key=lambda channel: channel[1], reverse=True)
     return result
 
 
@@ -47,7 +47,7 @@ def rule_impact(channels: dict[str, list[dict]]) -> dict[str, int]:
     for key in channel_keys:
         messages = channels[key]
         for message in messages:
-            newMessage = str()
+            newMessage = message["Contents"]
             if is_bot_command(newMessage):
                 is_bot_count += 1
             if is_junk(newMessage):
@@ -61,9 +61,9 @@ def rule_impact(channels: dict[str, list[dict]]) -> dict[str, int]:
             if len(newMessage) == 0:
                 empty_after_strip_count += 1
     result = dict()
-    result["bot commands"] = is_bot_count
-    result["junk messages"] = is_junk_count
-    result["stripped links"] = links_stripped_count
-    result["stripped pings"] = pings_stripped_count
-    result["empty messages after stripping"] = empty_after_strip_count
+    result["Bot commands"] = is_bot_count
+    result["Junk messages"] = is_junk_count
+    result["Stripped links"] = links_stripped_count
+    result["Stripped pings"] = pings_stripped_count
+    result["Empty messages after stripping"] = empty_after_strip_count
     return result
