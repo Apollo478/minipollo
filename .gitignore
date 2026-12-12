@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+.env
+
+# raw export and processed data
+Data/
+*.zip
+*.csv
+*.json
+*.jsonl
+
+# models and checkpoints
+outputs/
+*.safetensors
+*.gguf
+*.bin
+*.pt
+
+# notebooks can keep message text in their outputs
+*.ipynb
+

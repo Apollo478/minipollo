@@ -1,0 +1,2 @@
+[tools.pytest.ini.options]
+pythonpath = ["src"]
