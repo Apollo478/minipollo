@@ -1,7 +1,9 @@
+# todo sort all the warnings
 import sys
 from minipollo.io import load_all
 from minipollo.stats import count_by_channel, clean_channels, rule_impact, sort_channels
 from pathlib import Path
+import random
 
 if len(sys.argv) < 2:
     print("No message path provided")
@@ -49,3 +51,12 @@ print_range = 20 if len(sorted_channels) > 20 else len(sorted_channels)
 for i in range(0, print_range):
     print(f"Channel {sorted_channels[i][0]} has {
           sorted_cleaned_channels[i][1]} cleaned messages and {sorted_channels[i][1]} raw messages")
+
+
+# print 30 random samples from cleaned messages
+messages = list()
+for key in cleaned_channels:
+    messages = messages + cleaned_channels[key]
+
+sample = random.sample(messages, 30)
+print(sample)
