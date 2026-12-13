@@ -4,6 +4,7 @@ __pycache__/
 
 # raw export and processed data
 Data/
+Processed/
 *.zip
 *.csv
 *.json
