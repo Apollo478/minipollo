@@ -38,32 +38,36 @@ def chunk_channel(messages: list[dict], max_gap_minutes: int = 10) -> list[tuple
 
 
 def split_long_chunks(chunk: tuple[datetime, list[str]], max_chars: int = 1000) -> list[tuple[datetime, list[str]]]:
-    result: list[tuple[datetime, list[str]]] = list()
-    curr_char_count = 0
+    start, messages = chunk
+    result = []
     curr_split = []
-    for msg in chunk[1]:
-        if len(msg) + curr_char_count > 1000:
-            curr_char_count = 0
-            result.append((chunk[0], curr_split))
+    curr_char_count = 0
+    for msg in messages:
+        cost = len(msg) + 1
+        if curr_split and curr_char_count + cost > max_chars:
+            result.append((start, curr_split))
             curr_split = []
-        else:
-            curr_char_count += len(msg)
-            curr_split.append(msg)
-    if curr_char_count > 0:
-        result.append((chunk[0], curr_split))
+            curr_char_count = 0
+        curr_split.append(msg)
+        curr_char_count += cost
+    if curr_split:
+        result.append((start, curr_split))
     return result
 
 
-def keep_chunk(chunk: tuple[datetime, list[str]], min_messages: int = 2, min_chars: int = 20) -> bool:
+def keep_chunk(chunk: tuple[datetime, list[str]], min_messages: int = 1, min_chars: int = 3) -> bool:
     if len(chunk[1]) < min_messages:
         return False
+    concated_msg = str()
     for msg in chunk[1]:
-        if len(msg) < min_chars:
-            return False
+        concated_msg += msg
+    if len(concated_msg) < min_chars:
+        return False
+
     return True
 
 
-def chunk_all(channels: dict[str, list[dict]], gap_minutes: int = 10, min_messages: int = 2, max_chars: int = 1000, min_chars: int = 20) -> list[dict]:
+def chunk_all(channels: dict[str, list[dict]], gap_minutes: int = 10, min_messages: int = 1, max_chars: int = 1000, min_chars: int = 3) -> list[dict]:
     result: list[dict] = list()
     for channel, messages in channels.items():
         chunks = chunk_channel(messages, gap_minutes)
