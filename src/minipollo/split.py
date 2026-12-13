@@ -21,4 +21,4 @@ def write_jsonl(records:  list[dict], path: Path):
     for rec in records:
         rec["Start"] = str(rec["Start"])
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(records, f, indent=4)
+        json.dump(records, f, indent=4, ensure_ascii=False)
