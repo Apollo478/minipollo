@@ -10,7 +10,6 @@ parser.add_argument("-g", "--gap", type=int, default=10,
                     help="The gap between chunks of messages in minutes")
 
 args = parser.parse_args()
-print(args)
 
 channels = load_all(args.dir_path)
 
