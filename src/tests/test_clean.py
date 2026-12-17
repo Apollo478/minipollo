@@ -23,17 +23,17 @@ def test_ping_unique():
 
 def test_link_http():
     assert strip_links(
-        "http://fdgdfgdg this is the link") == "(LINK) this is the link"
+        "http://fdgdfgdg this is the link") == " this is the link"
 
 
 def test_link_https():
     assert strip_links(
-        "this is the link https://fdgdfgdg") == "this is the link (LINK)"
+        "this is the link https://fdgdfgdg") == "this is the link "
 
 
 def test_links():
     assert strip_links(
-        "these are the links https://fdgdfgdg https://fdgdfgdg") == "these are the links (LINK) (LINK)"
+        "these are the links https://fdgdfgdg https://fdgdfgdg") == "these are the links  "
 
 
 def test_is_bot():
