@@ -20,11 +20,11 @@ def strip_links(text: str) -> str:
         if http_link_location != -1:
             http_link = text[http_link_location:
                              find_link_end(text, http_link_location)]
-            text = text.replace(http_link, "(LINK)")
+            text = text.replace(http_link, "")
         if https_link_location != -1:
             https_link = text[https_link_location:
                               find_link_end(text, https_link_location)]
-            text = text.replace(https_link, "(LINK)")
+            text = text.replace(https_link, "")
         http_link_location = text.find("http://")
         https_link_location = text.find("https://")
     return text
