@@ -18,14 +18,25 @@ def load_configs(path: Path) -> dict:
 
 
 def build_dataset(records, tokenizer, max_length):
-    texts: list[str] = list()
-    for rec in records:
-        rec_texts = rec["Text"].split("\n")
-        rec_texts = [text.strip() for text in rec_texts if text.strip()]
-        texts.extend(rec_texts)
+    texts = [
+        rec["Text"].strip()
+        for rec in records
+        if isinstance(rec.get("Text"), str)
+        and rec["Text"].strip()
+    ]
 
-    tokenized = tokenizer(texts, truncation=True,
-                          max_length=max_length, padding=False)
+    tokenized = tokenizer(
+        texts,
+        truncation=True,
+        max_length=max_length,
+        padding=False,
+    )
+
+# Store each sequence's actual token length.
+    tokenized["length"] = [
+        len(ids) for ids in tokenized["input_ids"]
+    ]
+
     return Dataset.from_dict(tokenized)
 
 
@@ -84,13 +95,14 @@ def train(cfg: dict):
         )
         labels = batch["input_ids"].clone()
 
-        labels[batch["attention_mask"] == 100] = -100
+        labels[batch["attention_mask"] == 0] = -100
 
         batch["labels"] = labels
 
         return batch
 
     warmup_steps = 100
+    max_grad_norm = 1.0
     training_args = TrainingArguments(
         output_dir=train_cfg["output_dir"],
 
@@ -113,19 +125,20 @@ def train(cfg: dict):
         warmup_steps=warmup_steps,
 
         fp16=train_cfg["fp16"] and torch.cuda.is_available(),
-
         gradient_checkpointing=train_cfg["gradient_checkpointing"],
+        max_grad_norm=max_grad_norm,
 
         logging_steps=train_cfg["logging_steps"],
-
         eval_strategy=train_cfg["eval_strategy"],
-
         save_strategy=train_cfg["save_strategy"],
         save_total_limit=train_cfg["save_total_limit"],
 
         seed=train_cfg["seed"],
         report_to=train_cfg["report_to"],
         dataloader_num_workers=train_cfg["dataloader_num_workers"],
+
+        length_column_name="length",
+        train_sampling_strategy="group_by_length",
     )
 
     trainer = Trainer(

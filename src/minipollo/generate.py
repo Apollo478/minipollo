@@ -14,7 +14,7 @@ def load_model(model_name: str, adapater_path: str | None) -> tuple[PreTrainedMo
     return (model, tokenizer)
 
 
-def generate(model, tokenizer, prompt: str, max_new_tokens: int = 100, temperature: float = 0.8, top_p: float = 0.9) -> str:
+def generate(model, tokenizer, prompt: str, max_new_tokens: int = 150, temperature: float = 0.8, top_p: float = 0.9) -> str:
     model.eval()
     device = model.get_input_embeddings().weight.device
     inputs = tokenizer(prompt, return_tensors="pt")
@@ -35,7 +35,10 @@ def generate(model, tokenizer, prompt: str, max_new_tokens: int = 100, temperatu
             temperature=temperature,
             top_p=top_p,
             do_sample=True,
-            pad_token_id=pad_token_id
+            pad_token_id=pad_token_id,
+            eos_token_id=tokenizer.eos_token_id,
+            no_repeat_ngram_size=3,
+            repetition_penalty=1.15,
         )
     generated_tokens = output[0][prompt_length:]
     result = tokenizer.decode(generated_tokens, skip_special_tokens=True)
