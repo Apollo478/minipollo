@@ -20,9 +20,12 @@ model, tokenizer = load_model(model_name, None)
 
 texts: list[str] = list()
 for rec in records:
-    text = rec["Text"]
-    texts += text.split("\n")
-max_length = 256
+    texts = [
+        rec["Text"].strip()
+        for rec in records
+        if isinstance(rec.get("Text"), str) and rec["Text"].strip()
+    ]
+max_length = 320
 batch_size = 4
 temp = 0.8
 top_p = 0.9
@@ -35,16 +38,24 @@ random.seed(5464131)
 samples = random.sample(records, 10)
 
 for sample in samples:
-    texts = sample["Text"].split("\n")
-    output = generate(model, tokenizer,
-                      texts[0], temperature=temp, top_p=top_p)
-    print(texts[0])
-    with open("Outputs/baseline_samples.txt", "a", encoding="utf-8") as f:
+    lines = sample["Text"].splitlines()
+
+    prompt = "\n".join(lines[:batch_size])
+    actual_continuation = "\n".join(lines[batch_size:])
+
+    output = generate(
+        model,
+        tokenizer,
+        prompt,
+        temperature=temp,
+        top_p=top_p,
+    )
+    with open("Baseline_outputs/baseline_samples.txt", "a", encoding="utf-8") as f:
         f.write("-----------------------------------------------------\n")
         f.write(f"Model name: {model_name} \n")
-        f.write(f"Prompt: {texts[0]} \n")
+        f.write(f"Prompt: {prompt} \n")
         f.write(f"output: {output} \n")
-        f.write(f"actual continuation: {sample["Text"].replace("\n", " ")} \n")
+        f.write(f"actual continuation: {actual_continuation} \n")
         f.write("-----------------------------------------------------\n")
 obj = {
     "Model": model_name,
@@ -56,5 +67,5 @@ obj = {
     "Top p": top_p,
     "Batch size": batch_size
 }
-with open("Outputs/baseline.json", "w", encoding="utf-8") as f:
+with open("Baseline_outputs/baseline.json", "w", encoding="utf-8") as f:
     json.dump(obj, f)
