@@ -3,6 +3,7 @@ from minipollo.io import load_all
 from minipollo.stats import clean_channels
 from minipollo.chunk import chunk_all
 from minipollo.split import write_jsonl, split_by_date
+from pathlib import Path
 parser = argparse.ArgumentParser(
     description="Reads message directory's path and the gap between chunks of messages in minutes")
 parser.add_argument("dir_path", help="The message directory path")
@@ -35,6 +36,8 @@ if len(num_msgs_per_chunk) != 0:
     print(f"Max messages per chunk {max(num_msgs_per_chunk)}")
 
 split = split_by_date(chunks)
+
+Path("Processed/train.json").parent.mkdir(parents=True, exist_ok=True)
 write_jsonl(split[0], "Processed/train.json")
 write_jsonl(split[1], "Processed/val.json")
 write_jsonl(split[2], "Processed/test.json")

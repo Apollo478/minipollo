@@ -43,3 +43,12 @@ def load_all(message_dir: Path) -> dict[str, list[dict]]:
         channel_id = channel.__str__().split("/")[-1]
         result[channel_id] = messages
     return result
+
+
+def load_messages(input_path: Path):
+    messages = []
+    with input_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                messages.append(json.loads(line))
+    return messages

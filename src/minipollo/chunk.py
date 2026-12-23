@@ -1,4 +1,5 @@
 import datetime
+from collections import defaultdict
 # 2026-02-01 21:35:56
 
 
@@ -82,3 +83,16 @@ def chunk_all(channels: dict[str, list[dict]], gap_minutes: int = 10, min_messag
                     "Text": "\n".join(chunk[1])
                 })
     return result
+
+
+def group_messages(messages):
+    groups = defaultdict(list)
+    for message in messages:
+        key = (
+            message.get("channel"),
+            message.get("chunk_index")
+        )
+        groups[key].append(message)
+    for group in groups.values():
+        group.sort(key=lambda m: m.get("message_index", 0))
+    return groups
