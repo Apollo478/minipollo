@@ -66,19 +66,15 @@ def analyse(messages):
 
         lengths.append(length)
 
-        # Vocabulary
         word_counts.update(words)
 
-        # Repeated multi-word expressions
         tokens = words
         for n in (2, 3):
             for i in range(len(tokens) - n + 1):
                 expression_counts[" ".join(tokens[i:i+n])] += 1
 
-        # Emoji
         emoji_counts.update(EMOJI_RE.findall(text))
 
-        # Questions and exclamations
         is_question = (
             "?" in text
             or (
@@ -94,7 +90,6 @@ def analyse(messages):
         total_exclamations += int(is_exclamation)
         total_uppercase += int(text.isupper() and len(text) > 1)
 
-        # Per-channel metrics
         stats = channel_stats[channel]
         stats["messages"] += 1
         stats["words"] += length
