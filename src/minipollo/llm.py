@@ -1,12 +1,16 @@
 import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+import logging
+import time
+
+logger = logging.getLogger(__name__)
 
 
 class LocalLLMClient:
     def __init__(self,
                  base_url: str = "http://localhost:9931/v1",
-                 model: str = "ggml-org/Qwen3.5-4B-GGUF:Q4_K_M",
+                 model: str = "unsloth/Qwen3.5-2B-GGUF:Q4_K_M",
                  timeout: float = 120.0,
                  ):
         self.base_url = base_url.rstrip("/")
@@ -30,6 +34,7 @@ class LocalLLMClient:
             headers={"Content-type": "application/json"},
             method="POST",
         )
+        started = time.perf_counter()
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 result = json.loads(response.read().decode("utf-8"))
@@ -41,6 +46,7 @@ class LocalLLMClient:
             raise ConnectionError(
                 f"Could not connect to the LLM server: {exc.reason}"
             ) from exc
+        elapsed = time.perf_counter() - started
         choices = result.get("choices", [])
 
         if not choices:
@@ -48,6 +54,18 @@ class LocalLLMClient:
         content = choices[0].get("message", {}).get("content")
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("LLM returned an empty response")
+        timings = result.get("timings", {})
+        usage = result.get("usage", {})
+        logger.info(
+            "LLM request: %.2fs | prompt: %s tokens (%.1f t/s) | "
+            "generation: %s tokens (%.1f t/s) | finish: %s",
+            elapsed,
+            timings.get("prompt_n", usage.get("prompt_tokens", 0)),
+            timings.get("prompt_per_second", 0),
+            timings.get("predicted_n", usage.get("completion_tokens", 0)),
+            timings.get("predicted_per_second", 0),
+            choices[0].get("finish_reason", "unknown"),
+        )
         return content.strip()
 
     def is_available(self) -> bool:
