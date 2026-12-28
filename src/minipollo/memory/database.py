@@ -3,8 +3,14 @@ import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 from typing import Iterator
+from collections.abc import Iterable
 
-from minipollo.memory.models import Memory, MemoryCategory, MemoryStatus
+from minipollo.memory.models import (
+    Memory,
+    MemoryCategory,
+    MemoryStatus,
+    MemoryEvidence,
+)
 
 
 class MemoryDatabase:
@@ -26,6 +32,7 @@ class MemoryDatabase:
 
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
 
         try:
             yield connection
@@ -55,6 +62,26 @@ class MemoryDatabase:
             """)
 
             connection.execute("""
+                CREATE TABLE IF NOT EXISTS memory_evidence (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    memory_id TEXT NOT NULL,
+                    source_chunk TEXT NOT NULL,
+                    source_message_index INTEGER NOT NULL,
+                    evidence TEXT NOT NULL,
+
+                    FOREIGN KEY (memory_id)
+                        REFERENCES memories(id)
+                        ON DELETE CASCADE,
+
+                    UNIQUE (
+                        memory_id,
+                        source_chunk,
+                        source_message_index
+                    )
+                )
+            """)
+
+            connection.execute("""
                 CREATE INDEX IF NOT EXISTS idx_memories_category
                 ON memories(category)
             """)
@@ -64,13 +91,60 @@ class MemoryDatabase:
                 ON memories(status)
             """)
 
+            connection.execute("""
+                CREATE INDEX IF NOT EXISTS idx_memory_evidence_memory
+                ON memory_evidence(memory_id)
+            """)
+
+            # Migrate existing memories into the evidence table.
+            connection.execute("""
+                INSERT OR IGNORE INTO memory_evidence (
+                    memory_id,
+                    source_chunk,
+                    source_message_index,
+                    evidence
+                )
+                SELECT
+                    id,
+                    source_chunk,
+                    source_message_index,
+                    evidence
+                FROM memories
+            """)
+
     @staticmethod
     def _serialize(memory: Memory) -> dict:
+        if not memory.validate_memory():
+            raise ValueError(f"Invalid memory: {memory.id}")
+
         return memory.to_dict()
 
     @staticmethod
     def _deserialize(row: sqlite3.Row) -> Memory:
         return Memory.from_dict(dict(row))
+
+    @staticmethod
+    def _insert_evidence(
+        connection: sqlite3.Connection,
+        memory_id: str,
+        source_chunk: str,
+        source_message_index: int,
+        evidence: str,
+    ) -> None:
+        connection.execute("""
+            INSERT OR IGNORE INTO memory_evidence (
+                memory_id,
+                source_chunk,
+                source_message_index,
+                evidence
+            )
+            VALUES (?, ?, ?, ?)
+        """, (
+            memory_id,
+            source_chunk,
+            source_message_index,
+            evidence,
+        ))
 
     def insert_memory(self, memory: Memory) -> None:
         data = self._serialize(memory)
@@ -78,19 +152,11 @@ class MemoryDatabase:
         with self._connect() as connection:
             connection.execute("""
                 INSERT INTO memories (
-                    id,
-                    category,
-                    content,
-                    confidence,
-                    importance,
-                    source_chunk,
-                    source_message_index,
-                    created_at,
-                    updated_at,
-                    status,
-                    evidence
+                    id, category, content, confidence, importance,
+                    source_chunk, source_message_index,
+                    created_at, updated_at, status, evidence
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 data["id"],
                 data["category"],
@@ -105,6 +171,103 @@ class MemoryDatabase:
                 data["evidence"],
             ))
 
+            self._insert_evidence(
+                connection,
+                data["id"],
+                data["source_chunk"],
+                data["source_message_index"],
+                data["evidence"],
+            )
+
+    def insert_memories(self, memories: Iterable[Memory]) -> None:
+        serialized = [self._serialize(memory) for memory in memories]
+
+        if not serialized:
+            return
+
+        rows = [
+            (
+                data["id"],
+                data["category"],
+                data["content"],
+                data["confidence"],
+                data["importance"],
+                data["source_chunk"],
+                data["source_message_index"],
+                data["created_at"],
+                data["updated_at"],
+                data["status"],
+                data["evidence"],
+            )
+            for data in serialized
+        ]
+
+        evidence_rows = [
+            (
+                data["id"],
+                data["source_chunk"],
+                data["source_message_index"],
+                data["evidence"],
+            )
+            for data in serialized
+        ]
+
+        with self._connect() as connection:
+            connection.executemany("""
+                INSERT INTO memories (
+                    id, category, content, confidence, importance,
+                    source_chunk, source_message_index,
+                    created_at, updated_at, status, evidence
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, rows)
+
+            connection.executemany("""
+                INSERT OR IGNORE INTO memory_evidence (
+                    memory_id,
+                    source_chunk,
+                    source_message_index,
+                    evidence
+                )
+                VALUES (?, ?, ?, ?)
+            """, evidence_rows)
+
+    def add_evidence(self, evidence: MemoryEvidence) -> None:
+        if not evidence.evidence.strip():
+            raise ValueError("Evidence cannot be empty.")
+
+        if evidence.source_message_index < 0:
+            raise ValueError("Source message index cannot be negative.")
+
+        with self._connect() as connection:
+            self._insert_evidence(
+                connection,
+                evidence.memory_id,
+                evidence.source_chunk,
+                evidence.source_message_index,
+                evidence.evidence,
+            )
+
+    def get_evidence(self, memory_id: str) -> list[MemoryEvidence]:
+        with self._connect() as connection:
+            rows = connection.execute("""
+                SELECT memory_id, source_chunk,
+                       source_message_index, evidence
+                FROM memory_evidence
+                WHERE memory_id = ?
+                ORDER BY id
+            """, (memory_id,)).fetchall()
+
+        return [
+            MemoryEvidence(
+                memory_id=row["memory_id"],
+                source_chunk=row["source_chunk"],
+                source_message_index=row["source_message_index"],
+                evidence=row["evidence"],
+            )
+            for row in rows
+        ]
+
     def get_memory(self, memory_id: str) -> Memory | None:
         with self._connect() as connection:
             row = connection.execute("""
@@ -118,7 +281,7 @@ class MemoryDatabase:
         self,
         status: MemoryStatus | None = None,
         limit: int | None = None,
-        offset: int = 0
+        offset: int = 0,
     ) -> list[Memory]:
 
         query = "SELECT * FROM memories"
@@ -153,7 +316,7 @@ class MemoryDatabase:
     def get_memories_by_category(
         self,
         category: MemoryCategory,
-        status: MemoryStatus | None = None
+        status: MemoryStatus | None = None,
     ) -> list[Memory]:
 
         query = """
@@ -203,6 +366,15 @@ class MemoryDatabase:
                 data["evidence"],
                 data["id"],
             ))
+
+            if cursor.rowcount > 0:
+                self._insert_evidence(
+                    connection,
+                    data["id"],
+                    data["source_chunk"],
+                    data["source_message_index"],
+                    data["evidence"],
+                )
 
         return cursor.rowcount > 0
 
