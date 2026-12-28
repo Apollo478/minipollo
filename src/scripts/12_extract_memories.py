@@ -117,6 +117,7 @@ def extract_record(record: dict, extractor: MemoryExtractor) -> list[Memory]:
 
     batch_size = 24
     context_window = 2
+    mems = []
 
     for start in range(0, len(messages), batch_size):
         end = min(start + batch_size, len(messages))
@@ -138,8 +139,10 @@ def extract_record(record: dict, extractor: MemoryExtractor) -> list[Memory]:
 
         for memory in memories:
             memory.source_message_index += context_start
+        if memories:
+            mems.extend(memories)
 
-    return memories
+    return mems
 
 
 def run_extraction(chunks: list[dict], extractor: MemoryExtractor, database: MemoryDatabase) -> None:
